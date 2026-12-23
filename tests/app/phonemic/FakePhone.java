@@ -5,7 +5,7 @@ import java.io.IOException;
 /** Runs the real phone network code on a PC with a quiet 440 Hz tone in place of the microphone. */
 public final class FakePhone {
     public static void main(String[] a) throws Exception {
-        MicServer s = new MicServer(MicServer.PORT, MicServer.DISCOVERY_PORT, "Test Phone", "ABCDE23456",
+        MicServer s = new MicServer(MicServer.PORT, MicServer.DISCOVERY_PORT, "MyPhone", "ABCDE23456",
                 "0123456789abcdef".getBytes("US-ASCII"), Tone::new);
         s.start();
         System.out.println("ready");

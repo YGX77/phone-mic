@@ -9,9 +9,9 @@ namespace PhoneMic
     sealed class GuideForm : Form
     {
         static readonly string[][] Pages = {
-            new[] { "install", "Put the app on your phone", "Click \"Get the phone app\" in Phone Mic and send PhoneMic.apk to your Android phone. Open it there and press Install. If the phone asks, allow installing from this source." },
+            new[] { "install", "Put the app on your phone", "Click the gear in Phone Mic, choose \"Get the phone app\" and send PhoneMic.apk to your Android phone. Open it there and press Install. If the phone asks, allow installing from this source." },
             new[] { "network", "Use the same Wi-Fi", "Connect the phone and this PC to the same Wi-Fi. No Wi-Fi? Plug the phone in with a USB cable and turn on USB tethering in its settings." },
-            new[] { "start", "Press Start on the phone", "Open Phone Mic on the phone and press Start. Allow the microphone when the phone asks." },
+            new[] { "start", "Tap to Start on the phone", "Open Phone Mic on the phone and tap the big microphone button. Allow the microphone when the phone asks." },
             new[] { "pair", "Type the code and connect", "Type the phone's pairing code on this PC and press Connect. You only type it once." },
             new[] { "choose", "Choose CABLE Output", "In Discord, Zoom, your game or recorder, open the voice settings and choose CABLE Output as the microphone. Now talk into your phone!" },
         };
@@ -26,18 +26,18 @@ namespace PhoneMic
             AutoScaleMode = AutoScaleMode.None;
             Text = "How to use Phone Mic";
             Font = new Font("Segoe UI", 11);
-            BackColor = Color.White;
-            ForeColor = MainForm.Ink;
+            BackColor = Skin.Page;
+            ForeColor = Skin.Navy;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(Dpi.Px(560), Dpi.Px(532));
-            picture = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(230, 239, 238), Bounds = Dpi.Box(0, 0, 560, 305) };
-            step = new Label { ForeColor = MainForm.Soft, Font = new Font("Segoe UI", 9.5f), Bounds = Dpi.Box(24, 318, 512, 20) };
+            picture = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(211, 230, 253), Bounds = Dpi.Box(0, 0, 560, 305) };
+            step = new Label { ForeColor = Skin.Soft, Font = new Font("Segoe UI", 9.5f), Bounds = Dpi.Box(24, 318, 512, 20) };
             title = new Label { Font = new Font("Segoe UI Semibold", 15), Bounds = Dpi.Box(22, 338, 514, 34) };
             text = new Label { Bounds = Dpi.Box(24, 376, 512, 86) };
-            back = MakeButton("Back", 24, MainForm.Pale, MainForm.Ink);
-            next = MakeButton("Next", 288, MainForm.Accent, Color.White);
+            back = MakeButton("Back", 24, Skin.Pale, Skin.Navy);
+            next = MakeButton("Next", 288, Skin.Button, Color.White);
             back.Click += delegate { Go(page - 1); };
             next.Click += delegate { if (page == Pages.Length - 1) Close(); else Go(page + 1); };
             Controls.AddRange(new Control[] { picture, step, title, text, next, back });
@@ -46,6 +46,12 @@ namespace PhoneMic
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
             ResumeLayout(false);
             Go(0);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Skin.TitleBar(this);
         }
 
         static Button MakeButton(string s, int x, Color fill, Color ink)

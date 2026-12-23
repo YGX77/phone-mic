@@ -5,7 +5,7 @@ Add-Type 'using System;using System.Runtime.InteropServices;public static class 
 [void][W]::SetProcessDPIAware()
 $enc=[Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('ABCDE23456'),$null,'CurrentUser'))
 $env:PHONEMIC_SETTINGS="$pwd\build\test\settings.txt"
-Set-Content $env:PHONEMIC_SETTINGS @($enc,'','','100')
+Set-Content $env:PHONEMIC_SETTINGS @($enc,'','','80','2')
 $phone=Start-Process java -ArgumentList '-cp','build\test','app.phonemic.FakePhone','11' -PassThru -WindowStyle Hidden
 $app=Start-Process dist\PhoneMic.exe -PassThru
 Start-Sleep 2; $app.Refresh(); $h=$app.MainWindowHandle

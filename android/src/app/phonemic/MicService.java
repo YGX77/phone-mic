@@ -18,6 +18,7 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Base64;
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -96,6 +97,7 @@ public final class MicService extends Service {
             try {
                 MicServer s = new MicServer(MicServer.PORT, MicServer.DISCOVERY_PORT, Build.MODEL,
                         code(app), salt(app), () -> new Recorder(app));
+                s.clock = SystemClock::elapsedRealtime;
                 synchronized (MicService.this) {
                     if (destroyed) return;
                     s.start();
@@ -114,7 +116,12 @@ public final class MicService extends Service {
     @Override public void onDestroy() {
         synchronized (this) {
             destroyed = true;
-            if (mine != null) mine.close();
+            if (mine != null) {
+                long since = mine.connectedAt;
+                long ms = mine.finishedMillis + (since == 0 ? 0 : SystemClock.elapsedRealtime() - since);
+                prefs(this).edit().putLong("totalSeconds", prefs(this).getLong("totalSeconds", 0) + ms / 1000).apply();
+                mine.close();
+            }
             server = null;
         }
         running = false;

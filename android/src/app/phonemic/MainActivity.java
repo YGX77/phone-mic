@@ -5,21 +5,16 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
-import android.view.ViewGroup;
-import android.widget.Button;
+import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import java.net.Inet4Address;
@@ -30,116 +25,157 @@ import java.util.Collections;
 import java.util.List;
 
 public final class MainActivity extends Activity {
-    private static final int ACCENT = 0xFF0F766E, INK = 0xFF132A2A, SOFT = 0xFF526866, RED = 0xFFB42318;
-    private static final int PALE = 0xFFDDE8E7;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView status, detail, code, address;
-    private ProgressBar level;
-    private Button power, mute, renew;
-    private int tick;
+    private Screen screen;
+    private View power, mute, info;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             render();
-            handler.postDelayed(this, 80);
+            handler.postDelayed(this, 50);
         }
     };
 
+    @SuppressWarnings("deprecation") // the replacements need Android 11
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(24), dp(28), dp(24), dp(28));
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | (Build.VERSION.SDK_INT >= 27 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
+        if (Build.VERSION.SDK_INT >= 27) getWindow().setNavigationBarColor(Look.NAV);
 
-        root.addView(text("Phone Mic", 28, INK, true));
-        status = text("", 18, SOFT, true);
-        root.addView(status, top(18));
-        detail = text("", 15, SOFT, false);
-        root.addView(detail, top(4));
-        level = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        level.setMax(100);
-        level.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        root.addView(level, top(14));
-
-        power = button();
-        power.setOnClickListener(v -> toggle());
-        root.addView(power, top(14));
-        mute = button();
-        mute.setOnClickListener(v -> {
-            MicService.muted = !MicService.muted;
-            MicServer s = MicService.server;
-            if (s != null) s.muted = MicService.muted;
-            render();
-        });
-        root.addView(mute, top(8));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(16), dp(18), dp(16));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.WHITE);
-        bg.setCornerRadius(dp(14));
-        card.setBackground(bg);
-        card.addView(text("Pairing code", 14, SOFT, false));
-        code = text("", 28, INK, true);
-        code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        code.setTextIsSelectable(true);
-        card.addView(code, top(2));
-        card.addView(text("Phone address", 14, SOFT, false), top(14));
-        address = text("", 18, INK, false);
-        address.setTextIsSelectable(true);
-        card.addView(address, top(2));
-        root.addView(card, top(22));
-
-        Switch clean = new Switch(this);
-        clean.setText("Reduce noise and echo");
-        clean.setTextSize(16);
-        clean.setTextColor(INK);
-        clean.setMinHeight(dp(48));
-        clean.setChecked(MicService.prefs(this).getBoolean("clean", true));
-        clean.setOnCheckedChangeListener((v, on) ->
-                MicService.prefs(this).edit().putBoolean("clean", on).apply());
-        root.addView(clean, top(14));
-        root.addView(text("Applies the next time the laptop connects.", 13, SOFT, false));
-
-        Button guide = button();
-        guide.setText("How to use");
-        paint(guide, PALE, INK);
-        guide.setOnClickListener(v -> startActivity(new Intent(this, GuideActivity.class)));
-        root.addView(guide, top(14));
-
-        renew = button();
-        renew.setText("Make a new pairing code");
-        renew.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setMessage("Make a new code? You will have to type it on your laptop again.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("New code", (d, w) -> {
-                    if (MicService.running) return;
-                    MicService.prefs(this).edit().putString("code", MicServer.newCode()).apply();
-                    showCode();
-                }).show());
-        root.addView(renew, top(8));
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(root);
-        setContentView(scroll);
-        showCode();
+        screen = new Screen(this);
+        screen.state.version = version();
+        if (state != null) screen.state.tab = state.getInt("tab");
+        power = screen.button(0, 130, 435, 260, 325, 130, "", this::toggle);
+        mute = screen.button(0, 8, 76, 70, 70, 35, "", this::toggleMute);
+        info = screen.button(0, 33, 786, 448, 99, 20, "", this::showConnection);
+        screen.button(0, 433, 75, 70, 70, 35, "Settings", this::showSettings);
+        screen.button(2, 33, 766, 448, 76, 20, "How to use", this::showGuide);
+        String[] tabs = {"Home", "Stats", "About"};
+        for (int i = 0; i < 3; i++) {
+            final int tab = i;
+            screen.button(-1, 5 + 170 * i, 4, 160, 86, 30, tabs[i], () -> {
+                screen.state.tab = tab;
+                render();
+            });
+        }
+        setContentView(screen);
         if (!MicService.prefs(this).getBoolean("guideSeen", false)) {
             MicService.prefs(this).edit().putBoolean("guideSeen", true).apply();
-            startActivity(new Intent(this, GuideActivity.class));
+            showGuide();
         }
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
+        }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putInt("tab", screen.state.tab);
     }
 
     @Override protected void onStart() {
         super.onStart();
-        tick = 0;
         handler.post(refresh);
     }
 
     @Override protected void onStop() {
         handler.removeCallbacks(refresh);
         super.onStop();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (screen.state.tab == 0) super.onBackPressed();
+        else {
+            screen.state.tab = 0;
+            render();
+        }
+    }
+
+    private void render() {
+        Look.State s = screen.state;
+        MicServer m = MicService.server;
+        s.on = MicService.running;
+        s.pc = m == null ? null : m.client;
+        s.muted = MicService.muted;
+        s.code = prettyCode();
+        s.error = MicService.startError != null ? MicService.startError : m == null ? null : m.error;
+        int p = s.pc == null ? 0 : m.peak;
+        s.level = p < 33 ? 0 : (float) Math.min(1, 1 + 20 * Math.log10(p / 32768.0) / 60);
+        long since = m == null ? 0 : m.connectedAt;
+        s.sessionSeconds = since == 0 ? 0 : (SystemClock.elapsedRealtime() - since) / 1000;
+        s.totalSeconds = MicService.prefs(this).getLong("totalSeconds", 0) + (m == null ? 0 : m.finishedMillis / 1000) + s.sessionSeconds;
+        s.bytes = m == null ? 0 : m.sentBytes;
+        describe(power, s.on ? "Stop the microphone" : "Start the microphone");
+        describe(mute, s.muted ? "Unmute" : "Mute");
+        describe(info, s.pc != null ? "Connected to " + s.pc : "Pairing code " + s.code);
+        screen.refresh();
+        if (s.pc == null) mute.setVisibility(View.GONE);
+    }
+
+    private static void describe(View v, String s) {
+        if (!s.contentEquals(v.getContentDescription())) v.setContentDescription(s);
+    }
+
+    private String prettyCode() {
+        String c = MicService.code(this);
+        return c.substring(0, 5) + "-" + c.substring(5);
+    }
+
+    private void toggleMute() {
+        MicService.muted = !MicService.muted;
+        MicServer s = MicService.server;
+        if (s != null) s.muted = MicService.muted;
+        render();
+    }
+
+    private void showGuide() { startActivity(new Intent(this, GuideActivity.class)); }
+
+    private void showConnection() {
+        new AlertDialog.Builder(this).setTitle("Connect your PC")
+                .setMessage("Pairing code: " + prettyCode() + "\nPhone address: " + addresses()
+                        + "\n\nType the code in Phone Mic on your PC. The address is only needed if the PC cannot find this phone.")
+                .setPositiveButton("OK", null).show();
+    }
+
+    private void showSettings() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(24 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        Switch clean = new Switch(this);
+        clean.setText("Reduce noise and echo");
+        clean.setTextSize(17);
+        clean.setMinHeight(pad * 2);
+        clean.setChecked(MicService.prefs(this).getBoolean("clean", true));
+        clean.setOnCheckedChangeListener((v, on) -> MicService.prefs(this).edit().putBoolean("clean", on).apply());
+        box.addView(clean);
+        TextView note = new TextView(this);
+        note.setText("Applies the next time the PC connects.\n\nPhone address: " + addresses());
+        note.setTextIsSelectable(true);
+        box.addView(note);
+        new AlertDialog.Builder(this).setTitle("Settings").setView(box)
+                .setPositiveButton("Done", null)
+                .setNegativeButton("New code", (d, w) -> askNewCode())
+                .setNeutralButton("How to use", (d, w) -> showGuide()).show();
+    }
+
+    private void askNewCode() {
+        new AlertDialog.Builder(this).setTitle("Make a new pairing code?")
+                .setMessage("This stops the microphone. You will have to type the new code on your PC.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("New code", (d, w) -> {
+                    stopService(new Intent(this, MicService.class));
+                    MicService.prefs(this).edit().putString("code", MicServer.newCode()).apply();
+                }).show();
     }
 
     private void toggle() {
@@ -181,40 +217,6 @@ public final class MainActivity extends Activity {
         startForegroundService(new Intent(this, MicService.class));
     }
 
-    private void showCode() {
-        String c = MicService.code(this);
-        code.setText(c.substring(0, 5) + "-" + c.substring(5));
-    }
-
-    private void render() {
-        boolean on = MicService.running;
-        MicServer s = MicService.server;
-        String client = s == null ? null : s.client;
-        String error = MicService.startError != null ? MicService.startError : s == null ? null : s.error;
-        boolean failed = error != null && client == null;
-        if (client != null) {
-            set(status, MicService.muted ? "Connected, muted" : "Your laptop is using this mic");
-            set(detail, "Laptop address " + client);
-        } else {
-            set(status, on ? "Waiting for your laptop" : "Off");
-            set(detail, failed ? error : on ? "Open Phone Mic on the laptop and press Connect."
-                    : "Press Start, then connect from the laptop.");
-        }
-        status.setTextColor(client != null ? ACCENT : SOFT);
-        detail.setTextColor(failed ? RED : SOFT);
-        int p = client == null ? 0 : s.peak;
-        // -60 dB to 0 dB mapped to the bar
-        level.setProgress(p < 33 ? 0 : (int) Math.min(100, 100 + 20 * Math.log10(p / 32768.0) / 60 * 100));
-        set(power, on ? "Stop" : "Start");
-        paint(power, on ? 0xFF334948 : ACCENT, Color.WHITE);
-        set(mute, MicService.muted ? "Unmute" : "Mute");
-        paint(mute, MicService.muted ? RED : PALE, MicService.muted ? Color.WHITE : INK);
-        paint(renew, PALE, INK);
-        renew.setEnabled(!on);
-        renew.setAlpha(on ? 0.45f : 1f);
-        if (tick++ % 25 == 0) set(address, addresses());
-    }
-
     private static String addresses() {
         List<String> found = new ArrayList<>();
         try {
@@ -227,44 +229,6 @@ public final class MainActivity extends Activity {
                 }
             }
         } catch (Exception ignored) { }
-        return found.isEmpty() ? "Not on Wi-Fi" : String.join("\n", found);
+        return found.isEmpty() ? "not on Wi-Fi" : String.join(", ", found);
     }
-
-    private static void set(TextView v, String s) {
-        if (!s.contentEquals(v.getText())) v.setText(s);
-    }
-
-    private static void paint(Button b, int background, int ink) {
-        Object key = background;
-        if (key.equals(b.getTag())) return;
-        b.setTag(key);
-        b.setBackgroundTintList(ColorStateList.valueOf(background));
-        b.setTextColor(ink);
-    }
-
-    private Button button() {
-        Button b = new Button(this);
-        b.setAllCaps(false);
-        b.setTextSize(17);
-        b.setMinHeight(dp(56));
-        return b;
-    }
-
-    private TextView text(String s, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        return t;
-    }
-
-    private LinearLayout.LayoutParams top(int margin) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.topMargin = dp(margin);
-        return p;
-    }
-
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 }

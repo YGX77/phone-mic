@@ -20,8 +20,8 @@ public final class GuideActivity extends Activity {
     private static final String[][] TEXT = {
             {"Set up your laptop", "On your Windows laptop, open PhoneMicSetup.exe and press Install. Restart the laptop when it asks."},
             {"Use the same Wi-Fi", "Connect this phone and the laptop to the same Wi-Fi. No Wi-Fi? Plug in a USB cable and turn on USB tethering in this phone's settings."},
-            {"Press Start", "Press Start in this app. Allow the microphone when the phone asks."},
-            {"Type the code and connect", "Type this phone's pairing code in Phone Mic on the laptop and press Connect. You only type it once."},
+            {"Tap to Start", "Tap the big microphone button in this app. Allow the microphone when the phone asks."},
+            {"Type the code and connect", "Type the pairing code from this screen in Phone Mic on the laptop and press Connect. You only type it once."},
             {"Choose CABLE Output", "In Discord, Zoom, your game or recorder on the laptop, choose CABLE Output as the microphone. Now talk into your phone!"},
     };
     private ImageView picture;
@@ -36,15 +36,15 @@ public final class GuideActivity extends Activity {
         picture = new ImageView(this);
         picture.setAdjustViewBounds(true);
         picture.setMaxHeight(getResources().getDisplayMetrics().heightPixels / 2);
-        picture.setBackgroundColor(0xFFE6EFEE);
+        picture.setBackgroundColor(0xFFD3E6FD);
         content.addView(picture, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout words = column();
         words.setPadding(dp(24), dp(20), dp(24), dp(12));
-        step = text(14, 0xFF526866);
-        title = text(24, 0xFF132A2A);
+        step = text(14, Look.SOFT);
+        title = text(24, Look.NAVY);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        text = text(17, 0xFF132A2A);
+        text = text(17, Look.BLUE);
         text.setLineSpacing(0, 1.15f);
         text.setPadding(0, dp(8), 0, 0);
         words.addView(step);
@@ -56,10 +56,10 @@ public final class GuideActivity extends Activity {
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setPadding(dp(20), dp(4), dp(20), dp(16));
-        back = button(0xFFDDE8E7, 0xFF132A2A);
+        back = button(0xFFCDE2FD, Look.NAVY);
         back.setText("Back");
         back.setOnClickListener(v -> show(page - 1));
-        next = button(0xFF0F766E, Color.WHITE);
+        next = button(0xFF1B6FEA, Color.WHITE);
         next.setOnClickListener(v -> {
             if (page == TEXT.length - 1) finish(); else show(page + 1);
         });

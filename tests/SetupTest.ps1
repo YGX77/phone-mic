@@ -4,7 +4,7 @@ Add-Type 'using System.Runtime.InteropServices;public static class D{[DllImport(
 [void][D]::SetProcessDPIAware()
 New-Item -ItemType Directory -Force build\setup | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /warnaserror+ /target:winexe /out:build\setup\S.exe /win32icon:build\app.ico /win32manifest:windows\setup.manifest /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:dist\PhoneMic.exe,app" "/resource:dist\PhoneMic.apk,apk" "/resource:vendor\VBCABLE_Driver_Pack46.zip,driver" windows\Setup.cs windows\Audio.cs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /warnaserror+ /target:winexe /out:build\setup\S.exe /win32icon:windows\app.ico "/resource:windows\app.ico,icon" /win32manifest:windows\setup.manifest /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:dist\PhoneMic.exe,app" "/resource:dist\PhoneMic.apk,apk" "/resource:vendor\VBCABLE_Driver_Pack46.zip,driver" windows\Setup.cs windows\Skin.cs windows\Audio.cs
 if ($LASTEXITCODE) { throw 'compile failed' }
 $a=[Reflection.Assembly]::LoadFile("$pwd\build\setup\S.exe")
 $t=$a.GetType('PhoneMic.Installer')

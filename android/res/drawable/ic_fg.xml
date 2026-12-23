@@ -1,1 +1,9 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_mic" android:inset="28%" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="54" android:translateY="42" android:scaleX="0.4" android:scaleY="0.4">
+        <path android:strokeColor="#CDE2FD" android:strokeWidth="9" android:strokeLineCap="round" android:pathData="M-47.8,-14A57,57 0,0 1,47.8 -14" />
+        <path android:strokeColor="#CDE2FD" android:strokeWidth="8.5" android:strokeLineCap="round" android:pathData="M-28,-8A35,35 0,0 1,28 -8" />
+        <path android:fillColor="#FFFFFF" android:pathData="M-20,20a20,20 0,0 1,40 0v22a20,20 0,0 1,-40 0z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round" android:pathData="M-34.5,44a34.5,34.5 0,0 0,69 0M0,79V90M-11,91H11" />
+    </group>
+</vector>

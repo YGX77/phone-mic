@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Phone Mic Setup")]
 [assembly: AssemblyProduct("Phone Mic")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace PhoneMic
 {
@@ -34,7 +34,7 @@ namespace PhoneMic
             using (var k = Registry.LocalMachine.CreateSubKey(UninstallKey))
             {
                 k.SetValue("DisplayName", "Phone Mic");
-                k.SetValue("DisplayVersion", "1.1");
+                k.SetValue("DisplayVersion", "1.2");
                 k.SetValue("Publisher", "Phone Mic");
                 k.SetValue("DisplayIcon", Path.Combine(Folder, "PhoneMic.exe"));
                 k.SetValue("InstallLocation", Folder);
@@ -197,29 +197,46 @@ namespace PhoneMic
             AutoScaleMode = AutoScaleMode.None;
             Text = "Phone Mic Setup";
             Font = new Font("Segoe UI", 10);
-            BackColor = Color.White;
-            ForeColor = Color.FromArgb(19, 42, 42);
+            BackColor = Skin.Page;
+            ForeColor = Skin.Navy;
+            DoubleBuffered = true;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(Dpi.Px(460), Dpi.Px(330));
-            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            var title = new Label { Text = "Use your phone as a microphone", Font = new Font("Segoe UI Semibold", 14), Bounds = Dpi.Box(24, 20, 412, 34) };
-            text = new Label { Text = "This installs Phone Mic and the virtual microphone it needs, so calls, games and recorders can hear your phone.", Bounds = Dpi.Box(24, 62, 412, 88) };
-            bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Visible = false, Bounds = Dpi.Box(24, 156, 412, 8) };
+            ClientSize = new Size(Dpi.Px(460), Dpi.Px(470));
+            Icon = Skin.AppIcon();
+            var title = new Label { Text = "Use your phone as a microphone", Font = new Font("Segoe UI Semibold", 14), Bounds = Dpi.Box(24, 146, 412, 34), TextAlign = ContentAlignment.MiddleCenter, BackColor = Color.Transparent };
+            text = new Label { Text = "This installs Phone Mic and the virtual microphone it needs, so calls, games and recorders can hear your phone.", Bounds = Dpi.Box(40, 186, 380, 100), TextAlign = ContentAlignment.TopCenter, ForeColor = Skin.Soft, BackColor = Color.Transparent };
+            bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Visible = false, Bounds = Dpi.Box(24, 296, 412, 8) };
             var credit = new LinkLabel { Text = "The virtual microphone is VB-CABLE by VB-Audio (www.vb-cable.com). VB-CABLE is a donationware, all participations are welcome. By installing you accept its licence.",
-                ForeColor = Color.FromArgb(82, 104, 102), LinkColor = Color.FromArgb(15, 118, 110), Bounds = Dpi.Box(24, 178, 412, 66) };
+                ForeColor = Skin.Soft, LinkColor = Skin.Button, Bounds = Dpi.Box(24, 314, 412, 70), BackColor = Color.Transparent };
             credit.Links.Clear();
             credit.Links.Add(credit.Text.IndexOf("www."), "www.vb-cable.com".Length, "site");
             credit.Links.Add(credit.Text.LastIndexOf("licence"), "licence".Length, "licence");
             // Through Explorer, so the browser does not run as administrator.
             credit.LinkClicked += (s, e) => { if ((string)e.Link.LinkData == "site") Process.Start("explorer.exe", "https://www.vb-cable.com"); else ShowLicence(); };
-            go = new Button { Text = "Install", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(15, 118, 110), ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 11), Bounds = Dpi.Box(24, 262, 412, 46) };
+            go = new Button { Text = "Install", FlatStyle = FlatStyle.Flat, BackColor = Skin.Button, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 11), Bounds = Dpi.Box(24, 400, 412, 48) };
             go.FlatAppearance.BorderSize = 0;
             go.Click += delegate { Next(); };
             Controls.AddRange(new Control[] { title, text, bar, credit, go });
             AcceptButton = go;
             ResumeLayout(false);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Skin.TitleBar(this);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Skin.Smooth(e.Graphics);
+            float k = ClientSize.Width / 633f;
+            e.Graphics.ScaleTransform(k, k);
+            Skin.Background(e.Graphics, 633, ClientSize.Height / k);
+            Skin.Logo(e.Graphics, 316, 78, 1.1f);
+            e.Graphics.ResetTransform();
         }
 
         void ShowLicence()

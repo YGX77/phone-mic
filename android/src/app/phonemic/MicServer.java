@@ -64,7 +64,8 @@ final class MicServer {
 
     volatile boolean muted;
     volatile int peak;
-    volatile String client;
+    volatile String client; // name of the connected PC
+    volatile long connectedAt, finishedMillis, sentBytes;
     volatile String error;
 
     MicServer(int port, int discoveryPort, String name, String code, byte[] salt, SourceFactory sources)
@@ -190,48 +191,58 @@ final class MicServer {
             random.nextBytes(mine);
             byte[] hello = new byte[37];
             System.arraycopy("PMIC".getBytes(StandardCharsets.US_ASCII), 0, hello, 0, 4);
-            hello[4] = 1;
+            hello[4] = 2; // protocol version
             System.arraycopy(salt, 0, hello, 5, 16);
             System.arraycopy(mine, 0, hello, 21, 16);
             out.write(hello);
             byte[] theirs = new byte[16];
             byte[] proof = new byte[32];
             in.readFully(theirs);
+            byte[] pcName = new byte[in.readUnsignedByte()];
+            in.readFully(pcName);
             in.readFully(proof);
-            if (!MessageDigest.isEqual(proof, derive("pc", mine, theirs))) {
+            if (!MessageDigest.isEqual(proof, derive("pc", mine, theirs, pcName))) {
                 pause(1000); // slows down guessing
                 out.write(0);
                 return null;
             }
-            byte[] ok = new byte[33];
+            byte[] phoneName = name.substring(0, Math.min(40, name.length())).getBytes(StandardCharsets.UTF_8);
+            byte[] ok = new byte[2 + phoneName.length + 32];
             ok[0] = 1;
-            System.arraycopy(derive("phone", mine, theirs), 0, ok, 1, 32);
+            ok[1] = (byte) phoneName.length;
+            System.arraycopy(phoneName, 0, ok, 2, phoneName.length);
+            System.arraycopy(derive("phone", mine, theirs, phoneName), 0, ok, 2 + phoneName.length, 32);
             out.write(ok);
-            return new Session(socket, derive("enc", mine, theirs), derive("mac", mine, theirs));
+            byte[] none = new byte[0];
+            return new Session(socket, new String(pcName, StandardCharsets.UTF_8),
+                    derive("enc", mine, theirs, none), derive("mac", mine, theirs, none));
         } finally {
             finished.countDown();
         }
     }
 
-    private byte[] derive(String label, byte[] phoneNonce, byte[] pcNonce) throws GeneralSecurityException {
+    private byte[] derive(String label, byte[] phoneNonce, byte[] pcNonce, byte[] extra) throws GeneralSecurityException {
         Mac m = Mac.getInstance("HmacSHA256");
         m.init(new SecretKeySpec(master, "HmacSHA256"));
         m.update(label.getBytes(StandardCharsets.US_ASCII));
         m.update(phoneNonce);
         m.update(pcNonce);
+        m.update(extra);
         return m.doFinal();
     }
 
     private final class Session {
         final Socket socket;
+        final String pcName;
         final Cipher cipher;
         final Mac mac;
         final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<>(10);
         final CountDownLatch done = new CountDownLatch(1);
         volatile boolean ended;
 
-        Session(Socket socket, byte[] encKey, byte[] macKey) throws GeneralSecurityException {
+        Session(Socket socket, String pcName, byte[] encKey, byte[] macKey) throws GeneralSecurityException {
             this.socket = socket;
+            this.pcName = pcName.isEmpty() ? "PC" : pcName;
             cipher = Cipher.getInstance("AES/CTR/NoPadding");
             // A zero start counter is safe: the key is unique to this session.
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(encKey, "AES"), new IvParameterSpec(new byte[16]));
@@ -258,7 +269,8 @@ final class MicServer {
                     old.done.await(3, TimeUnit.SECONDS);
                 }
                 error = null;
-                client = socket.getInetAddress().getHostAddress();
+                client = pcName;
+                connectedAt = now();
                 capture.setPriority(Thread.MAX_PRIORITY);
                 capture.start();
                 new Thread(this::watch, "watch").start();
@@ -272,6 +284,8 @@ final class MicServer {
                     if (current == this) {
                         current = null;
                         client = null;
+                        if (connectedAt != 0) finishedMillis += now() - connectedAt;
+                        connectedAt = 0;
                         peak = 0;
                     }
                 }
@@ -331,9 +345,15 @@ final class MicServer {
                 mac.update(packet, 0, 2 + enc.length);
                 System.arraycopy(mac.doFinal(), 0, packet, 2 + enc.length, 16);
                 out.write(packet);
+                sentBytes += packet.length;
             }
         }
     }
+
+    /** Same clock as Android's elapsedRealtime when supplied by the service. */
+    java.util.function.LongSupplier clock = () -> System.nanoTime() / 1000000;
+
+    private long now() { return clock.getAsLong(); }
 
     private static void quietClose(Socket s) {
         try { s.close(); } catch (IOException ignored) { }

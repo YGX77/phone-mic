@@ -16,6 +16,11 @@ namespace PhoneMic
         public WrongCodeException() : base("The pairing code is wrong. Check it on the phone.") { }
     }
 
+    sealed class VersionException : Exception
+    {
+        public VersionException() : base("Install the same version of Phone Mic on the phone and this PC.") { }
+    }
+
     /// <summary>Finds phones on every network this PC is on: Wi-Fi, phone hotspot and USB tethering.</summary>
     static class Discovery
     {
@@ -101,7 +106,7 @@ namespace PhoneMic
         public const int Port = 47800, DiscoveryPort = 47801;
         readonly string address, code;
         readonly Action<float[], int> onAudio;
-        readonly Action<bool, string, bool> onState; // connected, message, finished
+        readonly Action<bool, string, bool> onState; // connected, message or phone name, finished
         readonly object gate = new object();
         readonly ManualResetEvent stop = new ManualResetEvent(false);
         Socket socket;
@@ -157,6 +162,7 @@ namespace PhoneMic
                         if (stop.WaitOne(0)) return;
                         try { Receive(phone); }
                         catch (WrongCodeException e) { wrong++; problem = e.Message; }
+                        catch (VersionException e) { problem = e.Message; }
                         catch (Exception e)
                         {
                             if (!(e is IOException || e is SocketException || e is ObjectDisposedException || e is CryptographicException)) throw;
@@ -200,17 +206,19 @@ namespace PhoneMic
 
                 byte[] hello = Exact(s, 37);
                 if (Encoding.ASCII.GetString(hello, 0, 4) != "PMIC") throw new IOException("not a Phone Mic app");
-                if (hello[4] != 1) throw new IOException("different app version");
+                if (hello[4] != 2) throw new VersionException();
                 byte[] salt = Slice(hello, 5, 16), theirs = Slice(hello, 21, 16), mine = new byte[16];
                 using (var r = RandomNumberGenerator.Create()) r.GetBytes(mine);
                 byte[] master = Master(salt);
-                Send(s, Join(mine, Derive(master, "pc", theirs, mine)));
+                byte[] pcName = Encoding.UTF8.GetBytes(Environment.MachineName);
+                Send(s, Join(Join(mine, new[] { (byte)pcName.Length }), Join(pcName, Derive(master, "pc", theirs, mine, pcName))));
                 if (Exact(s, 1)[0] != 1) throw new WrongCodeException();
-                if (!Same(Exact(s, 32), Derive(master, "phone", theirs, mine), 32)) throw new WrongCodeException();
+                byte[] phoneName = Exact(s, Exact(s, 1)[0]);
+                if (!Same(Exact(s, 32), Derive(master, "phone", theirs, mine, phoneName), 32)) throw new WrongCodeException();
 
                 bool live = false;
-                using (var mac = new HMACSHA256(Derive(master, "mac", theirs, mine)))
-                using (var ctr = new AesCtr(Derive(master, "enc", theirs, mine)))
+                using (var mac = new HMACSHA256(Derive(master, "mac", theirs, mine, new byte[0])))
+                using (var ctr = new AesCtr(Derive(master, "enc", theirs, mine, new byte[0])))
                 {
                     long seq = 0;
                     var alive = Stopwatch.StartNew();
@@ -233,7 +241,7 @@ namespace PhoneMic
                         if (!live)
                         {
                             live = true;
-                            onState(true, "Connected to " + phone.Address, false);
+                            onState(true, Encoding.UTF8.GetString(phoneName), false);
                         }
                         onAudio(audio, length / 2);
                         if (alive.ElapsedMilliseconds > 1000)
@@ -262,10 +270,10 @@ namespace PhoneMic
             return cachedMaster;
         }
 
-        static byte[] Derive(byte[] master, string label, byte[] phoneNonce, byte[] pcNonce)
+        static byte[] Derive(byte[] master, string label, byte[] phoneNonce, byte[] pcNonce, byte[] extra)
         {
             using (var h = new HMACSHA256(master))
-                return h.ComputeHash(Join(Join(Encoding.ASCII.GetBytes(label), phoneNonce), pcNonce));
+                return h.ComputeHash(Join(Join(Join(Encoding.ASCII.GetBytes(label), phoneNonce), pcNonce), extra));
         }
 
         static void Send(Socket s, byte[] b)

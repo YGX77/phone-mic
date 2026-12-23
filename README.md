@@ -5,11 +5,11 @@ Use an Android phone (8.0 or newer) as a microphone for a Windows 10/11 PC, over
 ## Use
 
 1. On the PC, open `PhoneMicSetup.exe`, press **Install**, then restart. It installs the app and the virtual microphone.
-2. Install `PhoneMic.apk` on the phone, open it and press **Start**.
+2. Install `PhoneMic.apk` on the phone, open it and tap the big microphone button.
 3. Open Phone Mic on the PC, type the pairing code shown on the phone and press **Connect**.
 4. In your call, game or recording app, choose **CABLE Output** as the microphone.
 
-Both apps show these steps with pictures the first time, and again under **How to use**.
+Install the same version on both. Both apps show these steps with pictures the first time, and again under **How to use** (gear button).
 
 ![Type the code](android/res/drawable-nodpi/guide_pair.png)
 ![Choose CABLE Output](android/res/drawable-nodpi/guide_choose.png)
