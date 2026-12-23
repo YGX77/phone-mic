@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Phone Mic")]
 [assembly: AssemblyProduct("Phone Mic")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace PhoneMic
 {
@@ -42,6 +42,7 @@ namespace PhoneMic
     {
         public string Code = "", Address = "", Device = "";
         public int Volume = 100;
+        public bool FirstRun = !File.Exists(FilePath);
 
         static string FilePath
         {
@@ -134,7 +135,7 @@ namespace PhoneMic
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(Dpi.Px(440), Dpi.Px(556));
+            ClientSize = new Size(Dpi.Px(440), Dpi.Px(604));
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
             status = Add(new Label { Font = new Font("Segoe UI Semibold", 13), ForeColor = Soft }, 24, 20, 392, 54);
@@ -152,8 +153,18 @@ namespace PhoneMic
 
             connect = Add(new Button { FlatStyle = FlatStyle.Flat, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 11) }, 24, 452, 392, 46);
             connect.FlatAppearance.BorderSize = 0;
-            var phoneApp = Add(new LinkLabel { Text = "Get the phone app", LinkColor = Accent }, 24, 514, 180, 24);
-            var about = Add(new LinkLabel { Text = "About VB-CABLE", LinkColor = Accent, TextAlign = ContentAlignment.TopRight }, 236, 514, 180, 24);
+            var phoneApp = Add(new LinkLabel { Text = "Get the phone app", LinkColor = Accent }, 24, 562, 180, 24);
+            var about = Add(new LinkLabel { Text = "About VB-CABLE", LinkColor = Accent, TextAlign = ContentAlignment.TopRight }, 236, 562, 180, 24);
+            var guide = Add(new Button { Text = "&How to use", FlatStyle = FlatStyle.Flat, BackColor = Pale }, 24, 506, 392, 40);
+            guide.FlatAppearance.BorderSize = 0;
+            guide.Click += delegate { ShowGuide(); };
+            Shown += delegate
+            {
+                if (!settings.FirstRun) return;
+                settings.FirstRun = false;
+                settings.Save();
+                ShowGuide();
+            };
             AcceptButton = connect;
             ResumeLayout(false);
 
@@ -317,6 +328,8 @@ namespace PhoneMic
         }
 
         static void Set(Control c, string text) { if (c.Text != text) c.Text = text; }
+
+        void ShowGuide() { using (var g = new GuideForm()) g.ShowDialog(this); }
 
         void ShowPhoneApp()
         {

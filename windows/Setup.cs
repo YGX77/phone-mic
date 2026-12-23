@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Phone Mic Setup")]
 [assembly: AssemblyProduct("Phone Mic")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace PhoneMic
 {
@@ -34,7 +34,7 @@ namespace PhoneMic
             using (var k = Registry.LocalMachine.CreateSubKey(UninstallKey))
             {
                 k.SetValue("DisplayName", "Phone Mic");
-                k.SetValue("DisplayVersion", "1.0");
+                k.SetValue("DisplayVersion", "1.1");
                 k.SetValue("Publisher", "Phone Mic");
                 k.SetValue("DisplayIcon", Path.Combine(Folder, "PhoneMic.exe"));
                 k.SetValue("InstallLocation", Folder);
@@ -43,7 +43,7 @@ namespace PhoneMic
                 k.SetValue("NoRepair", 1);
                 if (AudioDevices.FindCable() != null) return false;
             }
-            step("Installing the virtual microphone (VB-CABLE)...\nIf Windows asks, choose Install.");
+            step("Installing the virtual microphone (VB-CABLE)...\nThis can take a minute. If a VB-CABLE window opens, press Install Driver.");
             string[] before = AudioDevices.Defaults();
             RunDriver("-i -h");
             bool found = false;
@@ -85,10 +85,10 @@ namespace PhoneMic
         public static string DriverSetup(string folder)
         {
             string cpu = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432") ?? Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE");
-            // .NET Framework can run emulated on ARM, so ask the machine-wide setting.
+            // The x64 setup also covers ARM64. Ask the machine-wide setting, not this process.
             using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"))
                 if (k != null) cpu = (string)k.GetValue("PROCESSOR_ARCHITECTURE", cpu);
-            string name = cpu == "ARM64" ? "VBCABLE_Setup_arm64.exe" : cpu == "x86" ? "VBCABLE_Setup.exe" : "VBCABLE_Setup_x64.exe";
+            string name = cpu == "x86" ? "VBCABLE_Setup.exe" : "VBCABLE_Setup_x64.exe";
             string[] match = Directory.GetFiles(Path.Combine(folder, "driver"), name, SearchOption.AllDirectories);
             if (match.Length == 0) throw new Exception("There is no VB-CABLE driver for this type of PC (" + cpu + ").");
             return match[0];
@@ -99,7 +99,7 @@ namespace PhoneMic
             string exe = DriverSetup(Folder);
             var info = new ProcessStartInfo(exe, arguments) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = false };
             using (var p = Process.Start(info))
-                if (!p.WaitForExit(180000)) throw new Exception("The VB-CABLE installer did not finish. Restart the PC and run this setup again.");
+                if (!p.WaitForExit(600000)) throw new Exception("The VB-CABLE installer did not finish. Restart the PC and run this setup again.");
         }
 
         static void CloseApp(string folder)
@@ -207,17 +207,32 @@ namespace PhoneMic
             var title = new Label { Text = "Use your phone as a microphone", Font = new Font("Segoe UI Semibold", 14), Bounds = Dpi.Box(24, 20, 412, 34) };
             text = new Label { Text = "This installs Phone Mic and the virtual microphone it needs, so calls, games and recorders can hear your phone.", Bounds = Dpi.Box(24, 62, 412, 88) };
             bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Visible = false, Bounds = Dpi.Box(24, 156, 412, 8) };
-            var credit = new LinkLabel { Text = "The virtual microphone is VB-CABLE by VB-Audio (www.vb-cable.com). VB-CABLE is a donationware, all participations are welcome.",
+            var credit = new LinkLabel { Text = "The virtual microphone is VB-CABLE by VB-Audio (www.vb-cable.com). VB-CABLE is a donationware, all participations are welcome. By installing you accept its licence.",
                 ForeColor = Color.FromArgb(82, 104, 102), LinkColor = Color.FromArgb(15, 118, 110), Bounds = Dpi.Box(24, 178, 412, 66) };
-            credit.LinkArea = new LinkArea(credit.Text.IndexOf("www."), "www.vb-cable.com".Length);
+            credit.Links.Clear();
+            credit.Links.Add(credit.Text.IndexOf("www."), "www.vb-cable.com".Length, "site");
+            credit.Links.Add(credit.Text.LastIndexOf("licence"), "licence".Length, "licence");
             // Through Explorer, so the browser does not run as administrator.
-            credit.LinkClicked += delegate { Process.Start("explorer.exe", "https://www.vb-cable.com"); };
+            credit.LinkClicked += (s, e) => { if ((string)e.Link.LinkData == "site") Process.Start("explorer.exe", "https://www.vb-cable.com"); else ShowLicence(); };
             go = new Button { Text = "Install", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(15, 118, 110), ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 11), Bounds = Dpi.Box(24, 262, 412, 46) };
             go.FlatAppearance.BorderSize = 0;
             go.Click += delegate { Next(); };
             Controls.AddRange(new Control[] { title, text, bar, credit, go });
             AcceptButton = go;
             ResumeLayout(false);
+        }
+
+        void ShowLicence()
+        {
+            using (var zip = new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream("driver")))
+            using (var r = new StreamReader(zip.GetEntry("readme.txt").Open(), System.Text.Encoding.GetEncoding(1252)))
+            using (var f = new Form { Text = "VB-CABLE licence", ClientSize = new Size(Dpi.Px(560), Dpi.Px(480)), StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false, MinimizeBox = false })
+            {
+                var t = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = new Font("Consolas", 10), Text = r.ReadToEnd() };
+                t.Select(0, 0);
+                f.Controls.Add(t);
+                f.ShowDialog(this);
+            }
         }
 
         void Next()

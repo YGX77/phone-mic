@@ -28,7 +28,8 @@ Run java -jar "$bt\lib\apksigner.jar" verify --min-sdk-version 26 dist\PhoneMic.
 # Windows
 & windows\make-icon.ps1 "$PSScriptRoot\build\app.ico"
 $csc = @('/nologo', '/optimize+', '/warnaserror+', '/r:System.Security.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll')
-Run "$fw\csc.exe" @csc /target:winexe /out:dist\PhoneMic.exe /win32icon:build\app.ico /win32manifest:windows\app.manifest windows\App.cs windows\Audio.cs windows\Link.cs
+$pics = foreach ($n in 'install', 'network', 'start', 'pair', 'choose') { "/resource:android\res\drawable-nodpi\guide_$n.png,guide_$n" }
+Run "$fw\csc.exe" @csc /target:winexe /out:dist\PhoneMic.exe /win32icon:build\app.ico /win32manifest:windows\app.manifest @pics windows\App.cs windows\Guide.cs windows\Audio.cs windows\Link.cs
 Run "$fw\csc.exe" @csc /target:exe /out:build\test\CoreTest.exe tests\CoreTest.cs windows\Audio.cs windows\Link.cs
 Run javac --release 8 '-Xlint:-options' -d build\test android\src\app\phonemic\MicServer.java tests\app\phonemic\FakePhone.java
 $driver = 'vendor\VBCABLE_Driver_Pack46.zip'

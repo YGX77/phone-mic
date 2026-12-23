@@ -102,6 +102,12 @@ public final class MainActivity extends Activity {
         root.addView(clean, top(14));
         root.addView(text("Applies the next time the laptop connects.", 13, SOFT, false));
 
+        Button guide = button();
+        guide.setText("How to use");
+        paint(guide, PALE, INK);
+        guide.setOnClickListener(v -> startActivity(new Intent(this, GuideActivity.class)));
+        root.addView(guide, top(14));
+
         renew = button();
         renew.setText("Make a new pairing code");
         renew.setOnClickListener(v -> new AlertDialog.Builder(this)
@@ -112,13 +118,17 @@ public final class MainActivity extends Activity {
                     MicService.prefs(this).edit().putString("code", MicServer.newCode()).apply();
                     showCode();
                 }).show());
-        root.addView(renew, top(14));
+        root.addView(renew, top(8));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
         showCode();
+        if (!MicService.prefs(this).getBoolean("guideSeen", false)) {
+            MicService.prefs(this).edit().putBoolean("guideSeen", true).apply();
+            startActivity(new Intent(this, GuideActivity.class));
+        }
     }
 
     @Override protected void onStart() {

@@ -2,11 +2,9 @@ $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot\.."
 Add-Type 'using System.Runtime.InteropServices;public static class D{[DllImport("user32.dll")]public static extern bool SetProcessDPIAware();}'
 [void][D]::SetProcessDPIAware()
-New-Item -ItemType Directory -Force build\setup\stub | Out-Null
-foreach($n in 'VBCABLE_Setup.exe','VBCABLE_Setup_x64.exe'){ Set-Content build\setup\stub\$n 'stub' }
+New-Item -ItemType Directory -Force build\setup | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem, System.Windows.Forms, System.Drawing
-[IO.Compression.ZipFile]::CreateFromDirectory("$pwd\build\setup\stub","$pwd\build\setup\stub.zip")
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /warnaserror+ /target:winexe /out:build\setup\S.exe /win32icon:build\app.ico /win32manifest:windows\setup.manifest /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:dist\PhoneMic.exe,app" "/resource:dist\PhoneMic.apk,apk" "/resource:build\setup\stub.zip,driver" windows\Setup.cs windows\Audio.cs
+& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /warnaserror+ /target:winexe /out:build\setup\S.exe /win32icon:build\app.ico /win32manifest:windows\setup.manifest /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:dist\PhoneMic.exe,app" "/resource:dist\PhoneMic.apk,apk" "/resource:vendor\VBCABLE_Driver_Pack46.zip,driver" windows\Setup.cs windows\Audio.cs
 if ($LASTEXITCODE) { throw 'compile failed' }
 $a=[Reflection.Assembly]::LoadFile("$pwd\build\setup\S.exe")
 $t=$a.GetType('PhoneMic.Installer')
