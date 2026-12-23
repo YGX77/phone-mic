@@ -269,8 +269,12 @@ final class MicServer {
                     old.done.await(3, TimeUnit.SECONDS);
                 }
                 error = null;
-                client = pcName;
-                connectedAt = now();
+                synchronized (lock) {
+                    if (current != this) return; // already replaced by a newer connection
+                    if (connectedAt != 0) finishedMillis += now() - connectedAt;
+                    client = pcName;
+                    connectedAt = now();
+                }
                 capture.setPriority(Thread.MAX_PRIORITY);
                 capture.start();
                 new Thread(this::watch, "watch").start();

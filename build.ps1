@@ -30,7 +30,8 @@ $csc = @('/nologo', '/optimize+', '/warnaserror+', '/r:System.Security.dll', '/r
 $pics = foreach ($n in 'install', 'network', 'start', 'pair', 'choose') { "/resource:android\res\drawable-nodpi\guide_$n.png,guide_$n" }
 Run "$fw\csc.exe" @csc /target:winexe /out:dist\PhoneMic.exe /win32icon:windows\app.ico "/resource:windows\app.ico,icon" /win32manifest:windows\app.manifest @pics windows\App.cs windows\Skin.cs windows\Guide.cs windows\Audio.cs windows\Link.cs
 Run "$fw\csc.exe" @csc /target:exe /out:build\test\CoreTest.exe tests\CoreTest.cs windows\Audio.cs windows\Link.cs
-Run javac --release 8 '-Xlint:-options' -d build\test android\src\app\phonemic\MicServer.java android\src\app\phonemic\Look.java tests\app\phonemic\FakePhone.java tests\app\phonemic\PhonePreview.java
+Run "$fw\csc.exe" @csc /target:exe /out:build\test\ClientStress.exe tests\ClientStress.cs windows\Audio.cs windows\Link.cs
+Run javac --release 8 '-Xlint:-options' -d build\test android\src\app\phonemic\MicServer.java android\src\app\phonemic\Look.java tests\app\phonemic\FakePhone.java tests\app\phonemic\PhonePreview.java tests\app\phonemic\ServerStress.java
 $driver = 'vendor\VBCABLE_Driver_Pack46.zip'
 if ((Test-Path $driver) -and (Test-Path windows\Setup.cs)) {
     Run "$fw\csc.exe" @csc /target:winexe /out:dist\PhoneMicSetup.exe /win32icon:windows\app.ico "/resource:windows\app.ico,icon" /win32manifest:windows\setup.manifest /r:Microsoft.CSharp.dll /r:System.Core.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:dist\PhoneMic.exe,app" "/resource:dist\PhoneMic.apk,apk" "/resource:$driver,driver" windows\Setup.cs windows\Skin.cs windows\Audio.cs

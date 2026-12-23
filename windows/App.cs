@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Phone Mic")]
 [assembly: AssemblyProduct("Phone Mic")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace PhoneMic
 {
@@ -255,7 +255,7 @@ namespace PhoneMic
             code.Font = new Font("Consolas", 30 * scale, FontStyle.Bold, GraphicsUnit.Pixel);
             if (old != null && old != Font) old.Dispose();
             code.Bounds = Place(80, 433, 290, 40);
-            connect.Bounds = phase == Phase.Connected ? Place(436, 378, 152, 105) : Place(408, 420, 168, 60);
+            connect.Bounds = phase == Phase.Connected ? Place(436, 378, 152, 105) : Place(408, phase == Phase.Idle ? 420 : 400, 168, 60);
             code.Visible = phase == Phase.Idle;
             volume.Bounds = Place(135, 592, 376, 40);
             gear.Bounds = Place(566, 14, 52, 52);
@@ -463,7 +463,7 @@ namespace PhoneMic
             string c = Link.CleanCode(code.Text);
             if (c.Length != 10)
             {
-                message = "Type the 10-character pairing code from the phone.";
+                message = "Type the pairing code shown on the phone.";
                 failed = true;
                 code.Focus();
                 Redraw();
@@ -517,10 +517,12 @@ namespace PhoneMic
         {
             phase = p;
             connect.Text = p == Phase.Idle ? "Connect" : p == Phase.Connecting ? "Cancel" : "Disconnect";
-            // Moving focus off the button keeps the Wi-Fi sign visible once connected.
-            if (p == Phase.Connected && connect.Focused) volume.Focus();
+            // Hiding the code box would hand the focus to Cancel, and Enter would press it. Moving it to the volume
+            // also keeps the Wi-Fi sign visible once connected.
+            if (p == Phase.Connecting && code.Focused || p == Phase.Connected && connect.Focused) volume.Focus();
+            // Enter connects, but a second press must not cancel or disconnect.
+            AcceptButton = p == Phase.Idle ? connect : null;
             Arrange();
-            if (p == Phase.Connecting) connect.Bounds = Place(408, 400, 168, 60);
         }
 
         void StartPlayer()

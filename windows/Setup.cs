@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Phone Mic Setup")]
 [assembly: AssemblyProduct("Phone Mic")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace PhoneMic
 {
@@ -34,7 +34,7 @@ namespace PhoneMic
             using (var k = Registry.LocalMachine.CreateSubKey(UninstallKey))
             {
                 k.SetValue("DisplayName", "Phone Mic");
-                k.SetValue("DisplayVersion", "1.2");
+                k.SetValue("DisplayVersion", "1.3");
                 k.SetValue("Publisher", "Phone Mic");
                 k.SetValue("DisplayIcon", Path.Combine(Folder, "PhoneMic.exe"));
                 k.SetValue("InstallLocation", Folder);
