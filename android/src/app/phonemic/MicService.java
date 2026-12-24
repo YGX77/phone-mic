@@ -37,6 +37,10 @@ public final class MicService extends Service {
     private WifiManager.MulticastLock multicast;
     private MicServer mine;
     private boolean destroyed;
+    private final Object power = new Object();
+    private boolean released;
+    // After the last PC leaves, stay awake this long so it can reconnect quickly.
+    private static final long IDLE_AWAKE_MS = 10 * 60 * 1000;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("phonemic", MODE_PRIVATE);
@@ -83,11 +87,12 @@ public final class MicService extends Service {
         running = true;
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "phonemic:stream");
-        wake.acquire();
+        wake.setReferenceCounted(false);
+        wake.acquire(IDLE_AWAKE_MS);
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
         if (wm != null) {
             wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "phonemic:wifi");
-            wifi.acquire();
+            wifi.setReferenceCounted(false);
             multicast = wm.createMulticastLock("phonemic:search");
             multicast.acquire();
         }
@@ -100,6 +105,7 @@ public final class MicService extends Service {
                 s.clock = SystemClock::elapsedRealtime;
                 synchronized (MicService.this) {
                     if (destroyed) return;
+                    s.onStreaming = this::setStreaming;
                     s.start();
                     s.muted = muted;
                     mine = s;
@@ -125,10 +131,26 @@ public final class MicService extends Service {
             server = null;
         }
         running = false;
-        if (wake != null && wake.isHeld()) wake.release();
-        if (wifi != null && wifi.isHeld()) wifi.release();
+        synchronized (power) {
+            released = true;
+            if (wake != null && wake.isHeld()) wake.release();
+            if (wifi != null && wifi.isHeld()) wifi.release();
+        }
         if (multicast != null && multicast.isHeld()) multicast.release();
         super.onDestroy();
+    }
+
+    private void setStreaming(boolean streaming) {
+        synchronized (power) {
+            if (released) return;
+            if (streaming) {
+                wake.acquire();
+                if (wifi != null) wifi.acquire();
+            } else {
+                wake.acquire(IDLE_AWAKE_MS);
+                if (wifi != null && wifi.isHeld()) wifi.release();
+            }
+        }
     }
 
     private Notification notification() {

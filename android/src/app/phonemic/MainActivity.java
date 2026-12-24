@@ -28,11 +28,14 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Screen screen;
     private View power, mute, info;
+    private String shown;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             render();
-            handler.postDelayed(this, 50);
+            // Fast only while the level meter is moving.
+            boolean meter = screen.state.pc != null && !screen.state.muted && screen.state.tab == 0;
+            handler.postDelayed(this, meter ? 100 : 500);
         }
     };
 
@@ -117,6 +120,12 @@ public final class MainActivity extends Activity {
         describe(power, s.on ? "Stop the microphone" : "Start the microphone");
         describe(mute, s.muted ? "Unmute" : "Mute");
         describe(info, s.pc != null ? "Connected to " + s.pc : "Pairing code " + s.code);
+        // Redraw only when something on screen is different.
+        String now = s.tab + "|" + s.on + s.muted + "|" + s.pc + "|" + s.code + "|" + s.error + "|"
+                + Math.round(s.level * 50) + "|" + s.sessionSeconds + "|" + s.totalSeconds + "|"
+                + (s.tab == 1 ? s.bytes : 0);
+        if (now.equals(shown)) return;
+        shown = now;
         screen.refresh();
         if (s.pc == null) mute.setVisibility(View.GONE);
     }

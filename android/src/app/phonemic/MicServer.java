@@ -35,7 +35,7 @@ final class MicServer {
     static final int PORT = 47800;
     static final int DISCOVERY_PORT = 47801;
     static final int RATE = 48000;
-    static final int FRAME_BYTES = RATE / 100 * 2; // 10 ms, mono, 16-bit
+    static final int FRAME_BYTES = RATE / 50 * 2; // 20 ms, mono, 16-bit: fewer radio wakeups than 10 ms
     static final int KDF_ROUNDS = 100000;
     static final String CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -63,6 +63,8 @@ final class MicServer {
     private boolean closed;
 
     volatile boolean muted;
+    /** Told when a PC starts or stops listening, so the phone only stays fully awake while it has to. */
+    volatile java.util.function.Consumer<Boolean> onStreaming = on -> { };
     volatile int peak;
     volatile String client; // name of the connected PC
     volatile long connectedAt, finishedMillis, sentBytes;
@@ -236,7 +238,7 @@ final class MicServer {
         final String pcName;
         final Cipher cipher;
         final Mac mac;
-        final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<>(10);
+        final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<>(5);
         final CountDownLatch done = new CountDownLatch(1);
         volatile boolean ended;
 
@@ -274,6 +276,7 @@ final class MicServer {
                     if (connectedAt != 0) finishedMillis += now() - connectedAt;
                     client = pcName;
                     connectedAt = now();
+                    onStreaming.accept(true);
                 }
                 capture.setPriority(Thread.MAX_PRIORITY);
                 capture.start();
@@ -291,6 +294,7 @@ final class MicServer {
                         if (connectedAt != 0) finishedMillis += now() - connectedAt;
                         connectedAt = 0;
                         peak = 0;
+                        onStreaming.accept(false);
                     }
                 }
                 done.countDown();
@@ -320,7 +324,7 @@ final class MicServer {
                     for (int i = 0; i < frame.length; i += 2) {
                         max = Math.max(max, Math.abs((frame[i] & 255) | (frame[i + 1] << 8)));
                     }
-                    peak = Math.max(max, peak * 9 / 10);
+                    peak = Math.max(max, peak * 4 / 5);
                     while (!queue.offer(frame)) queue.poll(); // slow network: drop the oldest
                 }
             } catch (IOException | RuntimeException e) {
